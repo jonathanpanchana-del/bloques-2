@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#007bff">
+<title>Registro Producción</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: #f4f6f9;
+    padding: 20px;
+}
+
+.container {
+    max-width: 400px;
+    margin: auto;
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+
+h2, h3 {
+    text-align: center;
+}
+
+input, select, button {
+    width: 100%;
+    padding: 10px;
+    margin-top: 10px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+}
+
+button {
+    background: #007bff;
+    color: white;
+    border: none;
+}
+
+button:hover {
+    background: #0056b3;
+}
+
+.qr-box {
+    display: flex;
+    gap: 10px;
+}
+
+.card {
+    border:1px solid #ccc;
+    padding:10px;
+    margin-top:10px;
+    border-radius:8px;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>Registro</h2>
+
+<label>Fecha</label>
+<input type="date" id="fecha">
+
+<label>Código</label>
+<div class="qr-box">
+    <input type="text" id="codigo" placeholder="Escanear o escribir">
+    <button onclick="iniciarQR()">📷</button>
+</div>
+
+<div id="reader" style="width:100%; margin-top:10px;"></div>
+
+<label>Peso (KG)</label>
+<input type="number" id="peso" inputmode="decimal">
+
+<label>Largo</label>
+<input type="number" id="largo" inputmode="decimal">
+
+<label>Calidad</label>
+<select id="calidad">
+    <option value="">Seleccionar</option>
+    <option>SG</option>
+    <option>PG</option>
+    <option>TG</option>
+    <option>HW</option>
+</select>
+
+<label>Tipo de Madera</label>
+<select id="madera">
+    <option value="">Seleccionar</option>
+    <option>SB</option>
+    <option>SDD</option>
+</select>
+
+<label>Foto</label>
+<input type="file" id="foto" accept="image/*" capture="environment">
+
+<button onclick="guardar()">Guardar</button>
+
+<p id="mensaje"></p>
+
+<hr>
+
+<h3>Buscar Código</h3>
+<input type="text" id="buscarCodigo" placeholder="Escribe código..." onkeyup="buscar()">
+
+<hr>
+
+<h3>Registros</h3>
+<div id="lista"></div>
+
+</div>
+
+<!-- LIBRERIA QR -->
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<script>
+
+let datos = [];
+
+// QR
+function iniciarQR() {
+    const html5QrCode = new Html5Qrcode("reader");
+
+    html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: 250 },
+        qrCodeMessage => {
+            document.getElementById("codigo").value = qrCodeMessage;
+            html5QrCode.stop();
+        }
+    );
+}
+
+// GUARDAR
+function guardar() {
+
+    let fecha = document.getElementById("fecha").value;
+    let codigo = document.getElementById("codigo").value;
+    let peso = document.getElementById("peso").value;
+    let largo = document.getElementById("largo").value;
+    let calidad = document.getElementById("calidad").value;
+    let madera = document.getElementById("madera").value;
+    let fotoInput = document.getElementById("foto");
+
+    if (!codigo) {
+        alert("Ingrese código");
+        return;
+    }
+
+    if (codigoExiste(codigo)) {
+        document.getElementById("mensaje").innerText = "❌ Código ya registrado";
+        return;
+    }
+
+    let fotoBase64 = "";
+
+    if (fotoInput.files.length > 0) {
+        let reader = new FileReader();
+
+        reader.onload = function () {
+            fotoBase64 = reader.result.split(",")[1];
+
+            enviarDatos(fecha, codigo, peso, largo, calidad, madera, fotoBase64);
+        };
+
+        reader.readAsDataURL(fotoInput.files[0]);
+    } else {
+        enviarDatos(fecha, codigo, peso, largo, calidad, madera, "");
+    }
+}
+
+// ENVIAR
+function enviarDatos(fecha, codigo, peso, largo, calidad, madera, foto) {
+
+    fetch(https://script.google.com/macros/s/AKfycbxkOcQnODRFzv-IB8KMq-c3rDGi6wpY6Bm_oC1cSA/dev, {
+        method: "POST",
+        body: JSON.stringify({
+            fecha,
+            codigo,
+            peso,
+            largo,
+            calidad,
+            madera,
+            foto
+        })
+    })
+    .then(res => res.text())
+    .then(() => {
+        document.getElementById("mensaje").innerText = "✅ Guardado";
+        limpiar();
+        cargarDatos();
+    });
+}
+
+// LIMPIAR
+function limpiar() {
+    document.getElementById("codigo").value = "";
+    document.getElementById("peso").value = "";
+    document.getElementById("largo").value = "";
+    document.getElementById("calidad").value = "";
+    document.getElementById("madera").value = "";
+    document.getElementById("foto").value = "";
+}
+
+// CARGAR DATOS
+function cargarDatos() {
+    fetch("TU_URL_DE_APPS_SCRIPT")
+    .then(res => res.json())
+    .then(data => {
+        datos = data;
+        mostrarLista(data);
+    });
+}
+
+// MOSTRAR
+function mostrarLista(lista) {
+    let html = "";
+
+    lista.forEach(item => {
+        html += `
+        <div class="card">
+            <b>${item.codigo}</b><br>
+            Fecha: ${item.fecha}<br>
+            Peso: ${item.peso}<br>
+            Largo: ${item.largo}<br>
+            Calidad: ${item.calidad}<br>
+            Madera: ${item.madera}<br>
+            ${item.foto ? `<img src="${item.foto}" width="100">` : ""}
+        </div>
+        `;
+    });
+
+    document.getElementById("lista").innerHTML = html;
+}
+
+// BUSCAR
+function buscar() {
+    let texto = document.getElementById("buscarCodigo").value.toLowerCase();
+
+    let filtrados = datos.filter(item => 
+        item.codigo.toLowerCase().includes(texto)
+    );
+
+    mostrarLista(filtrados);
+}
+
+// VALIDAR
+function codigoExiste(codigo) {
+    return datos.some(item => item.codigo === codigo);
+}
+
+// INICIAR
+cargarDatos();
+{
+  "name": "Registro Producción",
+  "short_name": "Registro",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#007bff",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
+</script>
+
+</body>
+</html>
